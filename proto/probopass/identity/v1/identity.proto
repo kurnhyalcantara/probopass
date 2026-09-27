@@ -54,6 +54,10 @@ enum IdentityStatus {
 message ResolveIdentityRequest {
   // The raw login identifier as submitted (server normalizes before lookup).
   string identifier = 1;
+
+  // Uppercase-normalized company/corporate code to scope resolution by
+  // (FR-LOGIN-002). Empty when the caller has none to scope by.
+  string company_code = 2;
 }
 
 message ResolveIdentityResponse {

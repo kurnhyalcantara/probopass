@@ -141,6 +141,10 @@ message LoginRequest {
 
   // Optional client-supplied device fingerprint attributes.
   DeviceFingerprint device_fingerprint = 4;
+
+  // The company/corporate code the login is scoped to. Case-insensitive;
+  // normalized to uppercase server-side before resolution (FR-LOGIN-002).
+  string company_code = 5;
 }
 
 message LoginResponse {
