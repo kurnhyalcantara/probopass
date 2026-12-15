@@ -1,0 +1,9 @@
+# oapi-codegen config: run from the repository root (see README).
+package: examplerestv1
+output: gen/rest/example/v1/example.gen.go
+generate:
+  models: true
+  chi-server: true
+  strict-server: true
+output-options:
+  skip-prune: true

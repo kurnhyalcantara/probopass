@@ -2,45 +2,28 @@ syntax = "proto3";
 
 package probopass.example.v1;
 
-import "google/api/annotations.proto";
 import "google/protobuf/timestamp.proto";
 import "probopass/common/v1/pagination.proto";
 
 // ExampleService is the reference CRUD service template. It demonstrates the
-// canonical request/response shape — unary RPCs, grpc-gateway HTTP bindings,
+// canonical request/response shape — unary RPCs
 // and token-based list pagination via probopass.common.v1 — that every new
 // service should mirror.
 service ExampleService {
   // CreateExample creates a new example resource.
-  rpc CreateExample(CreateExampleRequest) returns (CreateExampleResponse) {
-    option (google.api.http) = {
-      post: "/v1/examples"
-      body: "*"
-    };
-  }
+  rpc CreateExample(CreateExampleRequest) returns (CreateExampleResponse);
 
   // GetExample returns an example resource by id.
-  rpc GetExample(GetExampleRequest) returns (GetExampleResponse) {
-    option (google.api.http) = {get: "/v1/examples/{id}"};
-  }
+  rpc GetExample(GetExampleRequest) returns (GetExampleResponse);
 
   // ListExamples returns a page of example resources.
-  rpc ListExamples(ListExamplesRequest) returns (ListExamplesResponse) {
-    option (google.api.http) = {get: "/v1/examples"};
-  }
+  rpc ListExamples(ListExamplesRequest) returns (ListExamplesResponse);
 
   // UpdateExample updates an existing example resource.
-  rpc UpdateExample(UpdateExampleRequest) returns (UpdateExampleResponse) {
-    option (google.api.http) = {
-      patch: "/v1/examples/{id}"
-      body: "*"
-    };
-  }
+  rpc UpdateExample(UpdateExampleRequest) returns (UpdateExampleResponse);
 
   // DeleteExample removes an example resource by id.
-  rpc DeleteExample(DeleteExampleRequest) returns (DeleteExampleResponse) {
-    option (google.api.http) = {delete: "/v1/examples/{id}"};
-  }
+  rpc DeleteExample(DeleteExampleRequest) returns (DeleteExampleResponse);
 }
 
 // Example is the reference resource entity.

@@ -1,0 +1,875 @@
+openapi: 3.0.3
+info:
+  title: Authentication API
+  version: v1
+  description: |
+    REST contract of the Authentication Module (PRD §11). REST is the only
+    transport for these operations; service-to-service callers use gRPC
+    (`InternalAuthService`) and are rejected on the REST port (PRD §10.5.4).
+
+    **Callers.** Only edge consumers reach this API: the Corporate Portal BFF,
+    the API Gateway, and the internal API Gateway (Bank Administration Portal).
+    Other mTLS peers get HTTP 403 (`ERR-ACCESS-001`).
+
+    **Success.** Every successful response is HTTP 200 with the envelope
+    `code`, `code_client` ("00"), `title`, `detail`, and the payload under
+    `data` (`{}` when there is none).
+
+    **Errors.** Business errors are HTTP 200 with an
+    `application/problem+json` body (RFC 7807 without `status`); extra error
+    fields (e.g. `lockout_type`) are under `data`. Only `ERR-SESSION-002`/
+    `ERR-TOKEN-004` (401), `ERR-ACCESS-001` (403), the rate-limit family (429),
+    and system errors (5xx, `ERR-SYSTEM-001`) keep a real HTTP status. Clients
+    must always check `code`.
+
+    **Scalars.** Every scalar field is a string: numbers and booleans are
+    written as strings (e.g. `"expires_in": "900"`).
+
+    Endpoints marked `x-draft: true` are not fully specified in the PRD yet;
+    their payloads may change before they ship. `GET /.well-known/jwks.json`
+    (Phase 2) is a standard JWK Set, outside this envelope contract, and is
+    not described here.
+servers:
+  - url: /
+tags:
+  - name: login
+  - name: mfa
+  - name: token
+  - name: password
+  - name: device
+  - name: session
+security: []
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: Login
+      tags: [login]
+      summary: Log in from the Corporate Portal BFF.
+      description: |
+        Only the Corporate Portal BFF may call this endpoint (mesh
+        `AuthorizationPolicy` on its SPIFFE ID). Business errors:
+        `ERR-REQUEST-003`, `ERR-LOGIN-001` (identical for unknown company,
+        unknown username, and wrong password), `ERR-LOGIN-003` (locked, only
+        after a correct password; `data.lockout_type`, `data.locked_until`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/LoginResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/admin/login:
+    post:
+      operationId: AdminLogin
+      tags: [login]
+      summary: Log in a Bank Administrator through the internal API Gateway.
+      description: |
+        No `company_code`: resolution always happens in the internal bank
+        realm. MFA is always required. Business errors: `ERR-LOGIN-001`,
+        `ERR-LOGIN-003`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/LoginResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mobile/login:
+    post:
+      operationId: MobileLogin
+      tags: [login]
+      summary: Log in from the Mobile Approval app.
+      description: |
+        `client_id` is self-declared and unauthenticated; it is never the sole
+        basis for an MFA or session-policy decision (FRD BR-013).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MobileLoginRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/LoginResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/otp/sms:
+    post:
+      operationId: SendOtpSms
+      tags: [mfa]
+      summary: Send the SMS_OTP code by SMS.
+      description: |
+        Shares the OTP and the rate limit (`ERR-MFA-008`, 3 per 10 minutes per
+        identity) with `/mfa/otp/wa`; only the most recently sent code is
+        valid. Business errors: `ERR-MFA-004`, `ERR-MFA-011`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendOtpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/otp/wa:
+    post:
+      operationId: SendOtpWa
+      tags: [mfa]
+      summary: Send the SMS_OTP code by WhatsApp.
+      description: Same code and rate limit as `/mfa/otp/sms`. Business errors `ERR-MFA-004`, `ERR-MFA-011`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendOtpRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/verify:
+    post:
+      operationId: VerifyMfa
+      tags: [mfa]
+      summary: Verify an MFA code and complete the login.
+      description: |
+        On success `data` is the full token response with
+        `authentication_result` `COMPLETED` and `aal` `AAL2`. Business errors:
+        `ERR-MFA-001`, `ERR-MFA-002`, `ERR-LOGIN-004`, `ERR-MFA-004`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyMfaRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/LoginResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/logout:
+    post:
+      operationId: Logout
+      tags: [login]
+      summary: End the current session.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LogoutRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/token/refresh:
+    post:
+      operationId: RefreshToken
+      tags: [token]
+      summary: Rotate the refresh token and issue a new access token.
+      description: |
+        The client identity comes from the mTLS peer (BFF or internal
+        gateway), not the body; only Mobile Approval sends `client_id`.
+        Business errors: `ERR-TOKEN-003` (reuse detected; all sessions
+        revoked), `ERR-TOKEN-001`/`ERR-TOKEN-002`, all with `code_client` "05"
+        (clear the session and return to login).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/TokenResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/token/revoke:
+    post:
+      operationId: RevokeToken
+      tags: [token]
+      summary: Revoke a token (RFC 7009).
+      description: Always succeeds, to prevent enumeration.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/token/introspect:
+    post:
+      operationId: IntrospectToken
+      tags: [token]
+      summary: Introspect a token (RFC 7662 semantics, envelope format).
+      description: |
+        Claims are under `data` and every value is a string (`active` is
+        "true"/"false"), which differs from RFC 7662: a stock introspection
+        plugin cannot read it without adjustment. An inactive token returns
+        `"data": {"active": "false"}`.
+      security: [{ basicAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TokenRequest' }
+      responses:
+        '200':
+          description: Introspection result, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IntrospectionEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/factors:
+    get:
+      operationId: ListMfaFactors
+      tags: [mfa]
+      summary: List the caller's enrolled MFA factors.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The enrolled factors, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaFactorListEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/factors/{factor_id}:
+    delete:
+      operationId: DeleteMfaFactor
+      tags: [mfa]
+      summary: Revoke an MFA factor. Requires re-authentication.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: factor_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/totp/enroll:
+    post:
+      operationId: EnrollTotp
+      tags: [mfa]
+      summary: Start a TOTP enrollment.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The enrollment to confirm, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TotpEnrollmentEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/totp/confirm:
+    post:
+      operationId: ConfirmTotp
+      tags: [mfa]
+      summary: Confirm a TOTP enrollment with a first code.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmTotpRequest' }
+      responses:
+        '200':
+          description: The enrolled factor and its recovery codes, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TotpConfirmationEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/fido2/register/begin:
+    post:
+      operationId: BeginFido2Registration
+      tags: [mfa]
+      summary: Start a FIDO2/WebAuthn registration.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The WebAuthn creation options, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Fido2RegistrationEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/mfa/fido2/register/complete:
+    post:
+      operationId: CompleteFido2Registration
+      tags: [mfa]
+      summary: Complete a FIDO2/WebAuthn registration with the attestation response.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompleteFido2RegistrationRequest' }
+      responses:
+        '200':
+          description: The registered factor, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MfaFactorStatusEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/devices:
+    get:
+      operationId: ListDevices
+      tags: [device]
+      summary: List the caller's registered devices.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The registered devices, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceListEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/devices/{device_id}:
+    parameters:
+      - { name: device_id, in: path, required: true, schema: { type: string } }
+    patch:
+      operationId: UpdateDevice
+      tags: [device]
+      summary: Rename a device or change its trust status.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDeviceRequest' }
+      responses:
+        '200':
+          description: The updated device, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+    delete:
+      operationId: DeleteDevice
+      tags: [device]
+      summary: Revoke a device and every session on it.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/password/change:
+    post:
+      operationId: ChangePassword
+      tags: [password]
+      summary: Change the caller's password.
+      description: Business errors `ERR-PWD-010` (current password wrong), `ERR-PWD-001`..`ERR-PWD-009` (policy).
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/password/forgot:
+    post:
+      operationId: ForgotPassword
+      tags: [password]
+      summary: Request a password reset.
+      description: Always succeeds, including for an unknown company code, to prevent enumeration. The generic message is in `detail`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/password/reset:
+    post:
+      operationId: ResetPassword
+      tags: [password]
+      summary: Set a new password with a reset token.
+      description: Business errors `ERR-PWD-011`/`012`/`013` (token invalid, used, expired), `ERR-PWD-001`..`ERR-PWD-009` (policy).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/sessions:
+    get:
+      operationId: ListSessions
+      tags: [session]
+      summary: List the caller's active sessions.
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The active sessions, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SessionListEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+    delete:
+      operationId: RevokeAllSessions
+      tags: [session]
+      summary: Force-logout an identity (administrators only).
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: identity_id, in: query, required: true, description: Identity whose sessions are all revoked., schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/auth/sessions/{session_id}:
+    delete:
+      operationId: RevokeSession
+      tags: [session]
+      summary: Revoke one of the caller's sessions (not the current one).
+      x-draft: true
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: session_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { $ref: '#/components/responses/EmptyResult' }
+        '401': { $ref: '#/components/responses/SessionInvalid' }
+        '403': { $ref: '#/components/responses/CallerNotAllowed' }
+        default: { $ref: '#/components/responses/SystemError' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    basicAuth:
+      type: http
+      scheme: basic
+  responses:
+    LoginResult:
+      description: |
+        A login result (`authentication_result` COMPLETED with tokens, or
+        MFA_REQUIRED with an MFA session), or a business error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/LoginEnvelope' }
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TokenResult:
+      description: A new access token and rotated refresh token, or a business error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/LoginEnvelope' }
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    EmptyResult:
+      description: Success with `data` `{}`, or a business error.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EmptyEnvelope' }
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SessionInvalid:
+      description: The access token is invalid or its session has ended (`ERR-SESSION-002`/`ERR-TOKEN-004`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    CallerNotAllowed:
+      description: The mTLS peer is not allowed on the REST port (`ERR-ACCESS-001`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    RateLimited:
+      description: Rate limited (`ERR-RATE-001`, `ERR-MFA-008`); `data.retry_after` is in seconds.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    SystemError:
+      description: System error (`ERR-SYSTEM-001`) with its real HTTP status.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Envelope:
+      type: object
+      description: Fields every success response carries. Filled by the server.
+      required: [code, code_client, title, detail]
+      properties:
+        code: { type: string, example: '00' }
+        code_client: { type: string, example: '00' }
+        title: { type: string, example: Success }
+        detail: { type: string, example: The request was processed successfully. }
+    Problem:
+      type: object
+      description: RFC 7807 problem document, without the status member.
+      required: [type, title, detail, instance, code, code_client]
+      properties:
+        type: { type: string, description: 'Base URL plus code, or about:blank.' }
+        title: { type: string }
+        detail: { type: string }
+        instance: { type: string, description: Request path. }
+        code: { type: string, example: ERR-LOGIN-001 }
+        code_client: { type: string }
+        trace_id: { type: string }
+        data:
+          type: object
+          description: Extra error fields (e.g. lockout_type, locked_until, retry_after). Omitted when there are none.
+          additionalProperties: { type: string }
+    Empty:
+      type: object
+      description: No payload.
+    DeviceFingerprint:
+      type: object
+      properties:
+        user_agent: { type: string }
+        screen_resolution: { type: string }
+        timezone: { type: string }
+        language: { type: string }
+        platform: { type: string }
+    LoginRequest:
+      type: object
+      required: [company_code, username, password, device_fingerprint]
+      properties:
+        company_code: { type: string, example: ACME01 }
+        username: { type: string, example: john.smith }
+        password: { type: string, format: password }
+        device_fingerprint: { $ref: '#/components/schemas/DeviceFingerprint' }
+    AdminLoginRequest:
+      type: object
+      required: [username, password, device_fingerprint]
+      properties:
+        username: { type: string, example: admin.jane }
+        password: { type: string, format: password }
+        device_fingerprint: { $ref: '#/components/schemas/DeviceFingerprint' }
+    MobileLoginRequest:
+      type: object
+      required: [company_code, username, password, device_fingerprint, client_id]
+      properties:
+        company_code: { type: string }
+        username: { type: string }
+        password: { type: string, format: password }
+        device_fingerprint: { $ref: '#/components/schemas/DeviceFingerprint' }
+        client_id: { type: string, example: mobile-approval, description: Self-declared and unauthenticated. }
+    LoginResult:
+      type: object
+      description: |
+        COMPLETED carries the tokens; MFA_REQUIRED carries the MFA session.
+        Fields of the other outcome are omitted.
+      required: [authentication_result]
+      properties:
+        authentication_result: { type: string, enum: [COMPLETED, MFA_REQUIRED] }
+        access_token: { type: string }
+        token_type: { type: string, example: Bearer }
+        expires_in: { type: string, description: Seconds, as a string. }
+        refresh_token: { type: string }
+        session_id: { type: string }
+        aal: { type: string, enum: [AAL1, AAL2] }
+        mfa_session_token: { type: string }
+        mfa_session_expires_in: { type: string, description: Seconds, as a string. }
+        available_factors:
+          type: array
+          items: { type: string, enum: [TOTP, SMS_OTP, FIDO2] }
+        masked_phone: { type: string }
+    SendOtpRequest:
+      type: object
+      required: [mfa_session_token]
+      properties:
+        mfa_session_token: { type: string }
+    VerifyMfaRequest:
+      type: object
+      required: [mfa_session_token, factor_type, code]
+      properties:
+        mfa_session_token: { type: string }
+        factor_type: { type: string, enum: [TOTP, SMS_OTP, FIDO2], description: SMS_OTP for both the SMS and WhatsApp channels. }
+        code: { type: string }
+    LogoutRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+    RefreshTokenRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string }
+        client_id: { type: string, description: Sent only by Mobile Approval. }
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+        token_type_hint: { type: string, enum: [access_token, refresh_token] }
+    Introspection:
+      type: object
+      required: [active]
+      properties:
+        active: { type: string, enum: ['true', 'false'] }
+        sub: { type: string }
+        iss: { type: string }
+        aud:
+          type: array
+          items: { type: string }
+        iat: { type: string, description: Unix seconds, as a string. }
+        exp: { type: string, description: Unix seconds, as a string. }
+        jti: { type: string }
+        session_id: { type: string }
+        aal: { type: string }
+        device_id: { type: string }
+        corporate_id: { type: string }
+        scope: { type: string }
+    MfaFactor:
+      type: object
+      required: [factor_id, factor_type, status]
+      properties:
+        factor_id: { type: string }
+        factor_type: { type: string, enum: [TOTP, SMS_OTP, FIDO2] }
+        status: { type: string }
+        created_at: { type: string, description: RFC 3339 timestamp. }
+        last_used_at: { type: string, description: RFC 3339 timestamp. }
+    MfaFactorList:
+      type: object
+      required: [factors]
+      properties:
+        factors:
+          type: array
+          items: { $ref: '#/components/schemas/MfaFactor' }
+    TotpEnrollment:
+      type: object
+      required: [enrollment_id, otpauth_uri, qr_code_data_url, expires_in]
+      properties:
+        enrollment_id: { type: string }
+        otpauth_uri: { type: string }
+        qr_code_data_url: { type: string }
+        expires_in: { type: string, description: Seconds, as a string. }
+    ConfirmTotpRequest:
+      type: object
+      required: [enrollment_id, code]
+      properties:
+        enrollment_id: { type: string }
+        code: { type: string }
+    TotpConfirmation:
+      type: object
+      required: [factor_id, status, recovery_codes]
+      properties:
+        factor_id: { type: string }
+        status: { type: string }
+        recovery_codes:
+          type: array
+          description: Ten single-use recovery codes, shown once.
+          items: { type: string }
+    Fido2Registration:
+      type: object
+      required: [enrollment_id, public_key_credential_creation_options]
+      properties:
+        enrollment_id: { type: string }
+        public_key_credential_creation_options:
+          type: object
+          description: WebAuthn PublicKeyCredentialCreationOptions, passed to navigator.credentials.create().
+          additionalProperties: true
+    CompleteFido2RegistrationRequest:
+      type: object
+      required: [enrollment_id, attestation_response]
+      properties:
+        enrollment_id: { type: string }
+        attestation_response:
+          type: object
+          description: The WebAuthn attestation response (PublicKeyCredential) from the browser.
+          additionalProperties: true
+    MfaFactorStatus:
+      type: object
+      required: [factor_id, status]
+      properties:
+        factor_id: { type: string }
+        status: { type: string }
+    Device:
+      type: object
+      required: [device_id, name, trust_status]
+      properties:
+        device_id: { type: string }
+        name: { type: string }
+        trust_status: { type: string }
+        last_seen_at: { type: string, description: RFC 3339 timestamp. }
+        registration_ip: { type: string }
+    DeviceList:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          items: { $ref: '#/components/schemas/Device' }
+    DeviceResult:
+      type: object
+      required: [device]
+      properties:
+        device: { $ref: '#/components/schemas/Device' }
+    UpdateDeviceRequest:
+      type: object
+      properties:
+        name: { type: string }
+        trust_status: { type: string }
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string, format: password }
+        new_password: { type: string, format: password }
+    ForgotPasswordRequest:
+      type: object
+      required: [company_code, username]
+      properties:
+        company_code: { type: string }
+        username: { type: string }
+    ResetPasswordRequest:
+      type: object
+      required: [reset_token, new_password]
+      properties:
+        reset_token: { type: string }
+        new_password: { type: string, format: password }
+    Session:
+      type: object
+      required: [session_id, aal]
+      properties:
+        session_id: { type: string }
+        device_name: { type: string }
+        created_at: { type: string, description: RFC 3339 timestamp. }
+        last_seen_at: { type: string, description: RFC 3339 timestamp. }
+        ip: { type: string }
+        aal: { type: string }
+        current: { type: string, enum: ['true', 'false'] }
+    SessionList:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items: { $ref: '#/components/schemas/Session' }
+    LoginEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/LoginResult' }
+    EmptyEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/Empty' }
+    IntrospectionEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/Introspection' }
+    MfaFactorListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/MfaFactorList' }
+    TotpEnrollmentEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/TotpEnrollment' }
+    TotpConfirmationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/TotpConfirmation' }
+    Fido2RegistrationEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/Fido2Registration' }
+    MfaFactorStatusEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/MfaFactorStatus' }
+    DeviceListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/DeviceList' }
+    DeviceEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/DeviceResult' }
+    SessionListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/SessionList' }

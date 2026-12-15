@@ -7,7 +7,6 @@
 package identityv1
 
 import (
-	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -355,7 +354,7 @@ var File_probopass_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_probopass_identity_v1_identity_proto_rawDesc = "" +
 	"\n" +
-	"$probopass/identity/v1/identity.proto\x12\x15probopass.identity.v1\x1a\x1cgoogle/api/annotations.proto\"[\n" +
+	"$probopass/identity/v1/identity.proto\x12\x15probopass.identity.v1\"[\n" +
 	"\x16ResolveIdentityRequest\x12\x1e\n" +
 	"\n" +
 	"identifier\x18\x01 \x01(\tR\n" +
@@ -384,10 +383,10 @@ const file_probopass_identity_v1_identity_proto_rawDesc = "" +
 	"\x18IDENTITY_STATUS_INACTIVE\x10\x02\x12\x1d\n" +
 	"\x19IDENTITY_STATUS_SUSPENDED\x10\x03\x12&\n" +
 	"\"IDENTITY_STATUS_PENDING_ACTIVATION\x10\x04\x12\x1b\n" +
-	"\x17IDENTITY_STATUS_DELETED\x10\x052\xc2\x02\n" +
-	"\x0fIdentityService\x12\x9a\x01\n" +
-	"\x0fResolveIdentity\x12-.probopass.identity.v1.ResolveIdentityRequest\x1a..probopass.identity.v1.ResolveIdentityResponse\"(\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/internal/v1/identity/resolve\x12\x91\x01\n" +
-	"\vGetIdentity\x12).probopass.identity.v1.GetIdentityRequest\x1a*.probopass.identity.v1.GetIdentityResponse\"+\x82\xd3\xe4\x93\x02%\x12#/internal/v1/identity/{identity_id}B\xee\x01\n" +
+	"\x17IDENTITY_STATUS_DELETED\x10\x052\xe9\x01\n" +
+	"\x0fIdentityService\x12p\n" +
+	"\x0fResolveIdentity\x12-.probopass.identity.v1.ResolveIdentityRequest\x1a..probopass.identity.v1.ResolveIdentityResponse\x12d\n" +
+	"\vGetIdentity\x12).probopass.identity.v1.GetIdentityRequest\x1a*.probopass.identity.v1.GetIdentityResponseB\xee\x01\n" +
 	"\x19com.probopass.identity.v1B\rIdentityProtoP\x01ZLgithub.com/kurnhyalcantara/probopass/gen/go/probopass/identity/v1;identityv1\xa2\x02\x03PIX\xaa\x02\x15Probopass.Identity.V1\xca\x02\x15Probopass\\Identity\\V1\xe2\x02!Probopass\\Identity\\V1\\GPBMetadata\xea\x02\x17Probopass::Identity::V1b\x06proto3"
 
 var (

@@ -31,7 +31,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // ExampleService is the reference CRUD service template. It demonstrates the
-// canonical request/response shape — unary RPCs, grpc-gateway HTTP bindings,
+// canonical request/response shape — unary RPCs
 // and token-based list pagination via probopass.common.v1 — that every new
 // service should mirror.
 type ExampleServiceClient interface {
@@ -110,7 +110,7 @@ func (c *exampleServiceClient) DeleteExample(ctx context.Context, in *DeleteExam
 // for forward compatibility.
 //
 // ExampleService is the reference CRUD service template. It demonstrates the
-// canonical request/response shape — unary RPCs, grpc-gateway HTTP bindings,
+// canonical request/response shape — unary RPCs
 // and token-based list pagination via probopass.common.v1 — that every new
 // service should mirror.
 type ExampleServiceServer interface {

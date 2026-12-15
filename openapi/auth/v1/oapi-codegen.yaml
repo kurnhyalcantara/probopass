@@ -1,0 +1,9 @@
+# oapi-codegen config: run from the repository root (see README).
+package: authrestv1
+output: gen/rest/auth/v1/auth.gen.go
+generate:
+  models: true
+  chi-server: true
+  strict-server: true
+output-options:
+  skip-prune: true

@@ -8,7 +8,6 @@ package examplev1
 
 import (
 	v1 "github.com/kurnhyalcantara/probopass/gen/go/probopass/common/v1"
-	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -587,7 +586,7 @@ var File_probopass_example_v1_example_proto protoreflect.FileDescriptor
 
 const file_probopass_example_v1_example_proto_rawDesc = "" +
 	"\n" +
-	"\"probopass/example/v1/example.proto\x12\x14probopass.example.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$probopass/common/v1/pagination.proto\"\xc5\x01\n" +
+	"\"probopass/example/v1/example.proto\x12\x14probopass.example.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$probopass/common/v1/pagination.proto\"\xc5\x01\n" +
 	"\aExample\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -618,14 +617,14 @@ const file_probopass_example_v1_example_proto_rawDesc = "" +
 	"\aexample\x18\x01 \x01(\v2\x1d.probopass.example.v1.ExampleR\aexample\"&\n" +
 	"\x14DeleteExampleRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15DeleteExampleResponse2\x9c\x05\n" +
-	"\x0eExampleService\x12\x81\x01\n" +
-	"\rCreateExample\x12*.probopass.example.v1.CreateExampleRequest\x1a+.probopass.example.v1.CreateExampleResponse\"\x17\x82\xd3\xe4\x93\x02\x11:\x01*\"\f/v1/examples\x12z\n" +
+	"\x15DeleteExampleResponse2\x96\x04\n" +
+	"\x0eExampleService\x12h\n" +
+	"\rCreateExample\x12*.probopass.example.v1.CreateExampleRequest\x1a+.probopass.example.v1.CreateExampleResponse\x12_\n" +
 	"\n" +
-	"GetExample\x12'.probopass.example.v1.GetExampleRequest\x1a(.probopass.example.v1.GetExampleResponse\"\x19\x82\xd3\xe4\x93\x02\x13\x12\x11/v1/examples/{id}\x12{\n" +
-	"\fListExamples\x12).probopass.example.v1.ListExamplesRequest\x1a*.probopass.example.v1.ListExamplesResponse\"\x14\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/examples\x12\x86\x01\n" +
-	"\rUpdateExample\x12*.probopass.example.v1.UpdateExampleRequest\x1a+.probopass.example.v1.UpdateExampleResponse\"\x1c\x82\xd3\xe4\x93\x02\x16:\x01*2\x11/v1/examples/{id}\x12\x83\x01\n" +
-	"\rDeleteExample\x12*.probopass.example.v1.DeleteExampleRequest\x1a+.probopass.example.v1.DeleteExampleResponse\"\x19\x82\xd3\xe4\x93\x02\x13*\x11/v1/examples/{id}B\xe6\x01\n" +
+	"GetExample\x12'.probopass.example.v1.GetExampleRequest\x1a(.probopass.example.v1.GetExampleResponse\x12e\n" +
+	"\fListExamples\x12).probopass.example.v1.ListExamplesRequest\x1a*.probopass.example.v1.ListExamplesResponse\x12h\n" +
+	"\rUpdateExample\x12*.probopass.example.v1.UpdateExampleRequest\x1a+.probopass.example.v1.UpdateExampleResponse\x12h\n" +
+	"\rDeleteExample\x12*.probopass.example.v1.DeleteExampleRequest\x1a+.probopass.example.v1.DeleteExampleResponseB\xe6\x01\n" +
 	"\x18com.probopass.example.v1B\fExampleProtoP\x01ZJgithub.com/kurnhyalcantara/probopass/gen/go/probopass/example/v1;examplev1\xa2\x02\x03PEX\xaa\x02\x14Probopass.Example.V1\xca\x02\x14Probopass\\Example\\V1\xe2\x02 Probopass\\Example\\V1\\GPBMetadata\xea\x02\x16Probopass::Example::V1b\x06proto3"
 
 var (
