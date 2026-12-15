@@ -2,8 +2,6 @@ syntax = "proto3";
 
 package probopass.identity.v1;
 
-import "google/api/annotations.proto";
-
 // IdentityService is the Identity bounded context's contract for the subset of
 // identity data the Authentication Module needs: resolving a login identifier
 // to an internal identity, checking account status, and reading display data
@@ -15,18 +13,11 @@ service IdentityService {
   // id and its account status. It is timing-consistent and does not disclose
   // existence to end users; callers translate a not-found result into the same
   // response as invalid credentials.
-  rpc ResolveIdentity(ResolveIdentityRequest) returns (ResolveIdentityResponse) {
-    option (google.api.http) = {
-      post: "/internal/v1/identity/resolve"
-      body: "*"
-    };
-  }
+  rpc ResolveIdentity(ResolveIdentityRequest) returns (ResolveIdentityResponse);
 
   // GetIdentity returns display and status data for a known identity id, used
   // when building OTP/notification content and login responses.
-  rpc GetIdentity(GetIdentityRequest) returns (GetIdentityResponse) {
-    option (google.api.http) = {get: "/internal/v1/identity/{identity_id}"};
-  }
+  rpc GetIdentity(GetIdentityRequest) returns (GetIdentityResponse);
 }
 
 // IdentityStatus is the lifecycle status of an identity. Only ACTIVE identities

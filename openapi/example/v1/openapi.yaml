@@ -1,0 +1,204 @@
+openapi: 3.0.3
+info:
+  title: Example API
+  version: v1
+  description: |
+    Reference CRUD resource for the service template. It demonstrates the
+    REST contract every service mirrors: the success envelope, RFC 7807
+    errors, string-only scalars, and token-based list pagination.
+
+    **Success.** Every successful response is HTTP 200 with the envelope
+    `code`, `code_client` ("00"), `title`, `detail`, and the payload under
+    `data` (`{}` when there is none).
+
+    **Errors.** Business errors are HTTP 200 with an
+    `application/problem+json` body; system errors keep their real status.
+    Clients must always check `code`.
+servers:
+  - url: /
+tags:
+  - name: examples
+paths:
+  /api/v1/examples:
+    post:
+      operationId: CreateExample
+      tags: [examples]
+      summary: Create an example.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateExampleRequest' }
+      responses:
+        '200':
+          description: The created example, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExampleEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/SystemError' }
+    get:
+      operationId: ListExamples
+      tags: [examples]
+      summary: List examples, one page at a time.
+      parameters:
+        - name: page_size
+          in: query
+          description: Maximum number of items to return. Empty or "0" applies the server default; the server may cap it.
+          schema: { type: string, pattern: '^[0-9]*$' }
+        - name: page_token
+          in: query
+          description: Opaque token from a previous response's next_page_token. Empty for the first page.
+          schema: { type: string }
+      responses:
+        '200':
+          description: A page of examples, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExamplePageEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/SystemError' }
+  /api/v1/examples/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Identifier of the example (UUID).
+        schema: { type: string }
+    get:
+      operationId: GetExample
+      tags: [examples]
+      summary: Get an example by id.
+      responses:
+        '200':
+          description: The example, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExampleEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/SystemError' }
+    patch:
+      operationId: UpdateExample
+      tags: [examples]
+      summary: Update an example.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateExampleRequest' }
+      responses:
+        '200':
+          description: The updated example, or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExampleEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/SystemError' }
+    delete:
+      operationId: DeleteExample
+      tags: [examples]
+      summary: Delete an example.
+      responses:
+        '200':
+          description: Deleted (`data` is `{}`), or a business error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmptyEnvelope' }
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        default: { $ref: '#/components/responses/SystemError' }
+components:
+  responses:
+    SystemError:
+      description: System error (no business code), with its real HTTP status.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Envelope:
+      type: object
+      description: Fields every success response carries. Filled by the server.
+      required: [code, code_client, title, detail]
+      properties:
+        code: { type: string, example: '00' }
+        code_client: { type: string, example: '00' }
+        title: { type: string }
+        detail: { type: string }
+    Problem:
+      type: object
+      description: RFC 7807 problem document, without the status member.
+      required: [type, title, detail, instance, code, code_client]
+      properties:
+        type: { type: string, description: 'Base URL plus code, or about:blank.' }
+        title: { type: string }
+        detail: { type: string }
+        instance: { type: string, description: Request path. }
+        code: { type: string, description: Business code, or ERR-SYSTEM-001. }
+        code_client: { type: string }
+        trace_id: { type: string }
+        data:
+          type: object
+          description: Extra error fields. Omitted when there are none.
+          additionalProperties: { type: string }
+    Empty:
+      type: object
+      description: No payload.
+    Example:
+      type: object
+      required: [id, name, description, created_at, updated_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        created_at: { type: string, description: RFC 3339 timestamp. }
+        updated_at: { type: string, description: RFC 3339 timestamp. }
+    ExampleResult:
+      type: object
+      required: [example]
+      properties:
+        example: { $ref: '#/components/schemas/Example' }
+    ExamplePage:
+      type: object
+      required: [examples, next_page_token, total_size]
+      properties:
+        examples:
+          type: array
+          items: { $ref: '#/components/schemas/Example' }
+        next_page_token: { type: string, description: Empty when there are no more pages. }
+        total_size: { type: string, description: Total item count; "0" when unknown. }
+    CreateExampleRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+    UpdateExampleRequest:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+    ExampleEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/ExampleResult' }
+    ExamplePageEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/ExamplePage' }
+    EmptyEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/Envelope'
+        - type: object
+          required: [data]
+          properties:
+            data: { $ref: '#/components/schemas/Empty' }

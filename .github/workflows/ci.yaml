@@ -36,3 +36,23 @@ jobs:
         run: buf generate
       - name: Fail if gen/ is stale
         run: git diff --exit-code gen/
+
+  rest:
+    name: Verify REST code is up to date and OpenAPI has no breaking changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Regenerate REST code
+        run: scripts/generate-rest.sh
+      - name: Fail if gen/rest is stale
+        run: git diff --exit-code gen/rest/
+      - name: Build
+        run: go build ./...
+      - name: OpenAPI breaking changes
+        if: github.event_name == 'pull_request'
+        run: scripts/openapi-breaking.sh origin/${{ github.base_ref }}
