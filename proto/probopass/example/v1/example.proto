@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package probopass.example.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// InternalExampleService hanya untuk service backend lain, bukan BFF.
+service InternalExampleService {
+  rpc GetExample(GetExampleRequest) returns (GetExampleResponse);
+}
+
+message Example {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
+
+message GetExampleRequest {
+  string id = 1;
+}
+
+message GetExampleResponse {
+  Example example = 1;
+}
