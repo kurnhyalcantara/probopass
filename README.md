@@ -30,11 +30,3 @@ setelah ada commit pertama.
 
 Butuh Go 1.26+ dan [Buf CLI](https://buf.build/docs/installation). Plugin
 generator dikunci di `go.mod` dan dijalankan secara lokal.
-
-## Pemakaian lokal
-
-Module ini belum dipublikasikan. Service memakainya dari folder sebelah:
-
-```
-replace github.com/kurnhyalcantara/probopass => ../probopass
-```
